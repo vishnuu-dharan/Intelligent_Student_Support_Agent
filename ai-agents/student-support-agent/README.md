@@ -221,3 +221,20 @@ pytest tests/test_existing_behavior.py tests/test_nexus_client.py tests/test_tra
 
 Formal LLM evaluations are not part of this assignment. Keep your traces clean:
 the next module evaluates this system from them.
+
+## My notes
+
+### Sample commands
+
+```powershell
+python -m support_agent students
+python -m support_agent search "hall ticket withheld fee dues"
+python -m support_agent chat --student BIT2023CS045
+python scripts/check_traces.py
+```
+
+### Where the agent still fails
+
+- **Offline model limitations**: With `LLM_PROVIDER=offline`, the keyword-based stand-in cannot handle nuanced paraphrasing or multi-hop reasoning.
+- **Lexical hashing embeddings**: `HashingEmbedder` does not capture true semantic synonyms when query terms differ completely from document wording.
+- **Unimplemented stretch specs**: Deterministic exam eligibility workflow (SPEC-07), context window trimming (SPEC-08), voice turn robustness (SPEC-09), and structured human escalation routing (SPEC-10) are not yet implemented.

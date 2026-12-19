@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from support_agent.rag.text import slugify
+from support_agent.rag.text import normalize_space, slugify, split_sentences
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,40 @@ def document_title(text: str, source: str) -> str:
     return source.replace("_", " ").title()
 
 
+def _split_long_sentence(sentence: str, max_chars: int) -> list[str]:
+    if len(sentence) <= max_chars:
+        return [sentence]
+    parts: list[str] = []
+    current = ""
+    for word in sentence.split():
+        if not current:
+            current = word
+        elif len(current) + 1 + len(word) <= max_chars:
+            current = f"{current} {word}"
+        else:
+            parts.append(current)
+            current = word
+    if current:
+        parts.append(current)
+    return parts
+
+
+def _tail_overlap(
+    sentences: list[str], next_sentence: str, overlap: int, max_chars: int
+) -> list[str]:
+    if overlap <= 0:
+        return []
+    kept: list[str] = []
+    for sent in reversed(sentences):
+        candidate = [sent, *kept]
+        if len(" ".join(candidate)) > overlap:
+            break
+        if len(" ".join([*candidate, next_sentence])) > max_chars:
+            break
+        kept = candidate
+    return kept
+
+
 def chunk_markdown(
     text: str,
     source: str,
@@ -41,20 +75,38 @@ def chunk_markdown(
 ) -> list[Chunk]:
     """Return the chunks of one markdown document, in document order."""
     title = document_title(text, source)
-    chunks: list[Chunk] = []
+    sections: list[tuple[str, str]] = []
     heading = title
-    buffer = ""
+    lines: list[str] = []
+
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("#"):
+            if lines:
+                sections.append((heading, normalize_space(" ".join(lines))))
+                lines = []
             heading = stripped.lstrip("#").strip()
-            continue
-        if not stripped:
-            continue
-        if buffer and len(buffer) + len(stripped) + 1 > max_chars:
-            chunks.append(_make_chunk(source, title, heading, buffer, chunks))
-            buffer = buffer[-overlap:]
-        buffer = f"{buffer} {stripped}".strip()
+        elif stripped:
+            lines.append(stripped)
+    if lines:
+        sections.append((heading, normalize_space(" ".join(lines))))
+
+    chunks: list[Chunk] = []
+    for sec_heading, body in sections:
+        units: list[str] = []
+        for sentence in split_sentences(body):
+            units.extend(_split_long_sentence(sentence, max_chars))
+
+        current: list[str] = []
+        for unit in units:
+            if current and len(" ".join([*current, unit])) > max_chars:
+                chunks.append(_make_chunk(source, title, sec_heading, " ".join(current), chunks))
+                current = [*_tail_overlap(current, unit, overlap, max_chars), unit]
+            else:
+                current.append(unit)
+        if current:
+            chunks.append(_make_chunk(source, title, sec_heading, " ".join(current), chunks))
+
     return chunks
 
 

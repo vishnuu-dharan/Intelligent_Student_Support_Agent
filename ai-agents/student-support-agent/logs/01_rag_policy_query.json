@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.1",
+  "run_id": "fb7056bba1c6453f98c6c34f84da0240",
+  "session_id": "ecc7dcf92e60",
+  "student_id": "BIT2023CS045",
+  "started_at": "2026-12-19T07:57:08.646+00:00",
+  "prompt_version": "system-v1",
+  "llm": {
+    "provider": "offline",
+    "model": null,
+    "endpoint": null
+  },
+  "user_input": "What is the minimum attendance needed to write exams?",
+  "route": null,
+  "events": [
+    {
+      "type": "tools_offered",
+      "at": "2026-12-19T07:57:08.647+00:00",
+      "tools": [
+        "search_policy",
+        "get_student_profile",
+        "check_fee_status",
+        "check_timetable",
+        "check_lab_records",
+        "check_exam_eligibility",
+        "list_my_tickets",
+        "create_ticket",
+        "request_leave",
+        "request_bonafide_certificate"
+      ]
+    },
+    {
+      "type": "llm_call",
+      "at": "2026-12-19T07:57:08.647+00:00",
+      "step": 0,
+      "text": null,
+      "tool_calls": [
+        {
+          "id": "offline_1",
+          "name": "check_timetable",
+          "arguments": {}
+        },
+        {
+          "id": "offline_2",
+          "name": "search_policy",
+          "arguments": {
+            "query": "what is the minimum attendance needed to write exams?"
+          }
+        }
+      ],
+      "usage": {},
+      "response_id": null,
+      "model": null
+    },
+    {
+      "type": "tool_call",
+      "at": "2026-12-19T07:57:08.649+00:00",
+      "call_id": "offline_1",
+      "tool": "check_timetable",
+      "ok": true,
+      "attempts": 1,
+      "latency_ms": 1.8,
+      "data": {
+        "student_id": "BIT2023CS045",
+        "exams": [
+          {
+            "course_code": "CS3511",
+            "type": "practical",
+            "date": "2026-12-15",
+            "session": "FN",
+            "venue": "Networks Lab, Block C",
+            "course": "Computer Networks Laboratory"
+          },
+          {
+            "course_code": "CS3501",
+            "type": "theory",
+            "date": "2026-12-22",
+            "session": "FN",
+            "venue": "Block A 101",
+            "course": "Compiler Design"
+          },
+          {
+            "course_code": "CS3502",
+            "type": "theory",
+            "date": "2026-12-24",
+            "session": "AN",
+            "venue": "Block A 101",
+            "course": "Computer Networks"
+          }
+        ]
+      },
+      "error": null,
+      "events": []
+    },
+    {
+      "type": "tool_call",
+      "at": "2026-12-19T07:57:08.661+00:00",
+      "call_id": "offline_2",
+      "tool": "search_policy",
+      "ok": true,
+      "attempts": 1,
+      "latency_ms": 11.7,
+      "data": {
+        "query": "what is the minimum attendance needed to write exams?",
+        "found": true,
+        "results": [
+          {
+            "citation": "academic_regulations#2-attendance-requirements:0",
+            "source": "academic_regulations",
+            "source_title": "Academic Regulations",
+            "section": "2. Attendance Requirements",
+            "text": "A student must have a minimum of 75% attendance in each course to be eligible to write the end-semester examination of that course. Attendance is calculated from the first instructional day to the last instructional day of the semester. Attendance for each course is published on the student portal every Monday. Students are responsible for checking their attendance and raising discrepancies with the course faculty within seven days of publication.",
+            "score": 0.1881
+          },
+          {
+            "citation": "academic_regulations#7-malpractice:0",
+            "source": "academic_regulations",
+            "source_title": "Academic Regulations",
+            "section": "7. Malpractice",
+            "text": "Any form of malpractice in an examination, including the possession of unauthorised material or electronic devices, is reported to the Examination Malpractice Committee. The committee's decision is final and may include cancellation of the examination for that course.",
+            "score": 0.0916
+          },
+          {
+            "citation": "campus_faqs#counselling-and-wellbeing:0",
+            "source": "campus_faqs",
+            "source_title": "Campus Services FAQ",
+            "section": "Counselling and Wellbeing",
+            "text": "Students who feel stressed, anxious or unsafe can speak to a counsellor at the Student Wellbeing Centre. The support assistant hands these conversations over to a human counsellor immediately.",
+            "score": 0.0534
+          }
+        ]
+      },
+      "error": null,
+      "events": []
+    },
+    {
+      "type": "llm_call",
+      "at": "2026-12-19T07:57:08.662+00:00",
+      "step": 1,
+      "text": "Here is what I found:\n- check_timetable: {\"student_id\": \"BIT2023CS045\", \"exams\": [{\"course_code\": \"CS3511\", \"type\": \"practical\", \"date\": \"2026-12-15\", \"session\": \"FN\", \"venue\": \"Networks Lab, Block C\", \"course\": \"Computer Networks Laboratory\"}, {\"course_code\": \"CS3501\", \"type\": \"theory\", \"date\": \"2026-12-22\", \"session\": \"FN\", \"venue\": \"Blo\n- A student must have a minimum of 75% attendance in each course to be eligible to write the end-semester examination of that course. Attendance is calculated from the first instructional day to the last instructional day  [academic_regulations#2-attendance-requirements:0]\n- Any form of malpractice in an examination, including the possession of unauthorised material or electronic devices, is reported to the Examination Malpractice Committee. The committee's decision is final and may include  [academic_regulations#7-malpractice:0]",
+      "tool_calls": [],
+      "usage": {},
+      "response_id": null,
+      "model": null
+    },
+    {
+      "type": "grounding",
+      "at": "2026-12-19T07:57:08.662+00:00",
+      "valid_citations": [
+        "academic_regulations#2-attendance-requirements:0",
+        "academic_regulations#7-malpractice:0"
+      ],
+      "invalid_citations": [],
+      "replaced": false
+    }
+  ],
+  "final_reply": "Here is what I found:\n- check_timetable: {\"student_id\": \"BIT2023CS045\", \"exams\": [{\"course_code\": \"CS3511\", \"type\": \"practical\", \"date\": \"2026-12-15\", \"session\": \"FN\", \"venue\": \"Networks Lab, Block C\", \"course\": \"Computer Networks Laboratory\"}, {\"course_code\": \"CS3501\", \"type\": \"theory\", \"date\": \"2026-12-22\", \"session\": \"FN\", \"venue\": \"Blo\n- A student must have a minimum of 75% attendance in each course to be eligible to write the end-semester examination of that course. Attendance is calculated from the first instructional day to the last instructional day  [academic_regulations#2-attendance-requirements:0]\n- Any form of malpractice in an examination, including the possession of unauthorised material or electronic devices, is reported to the Examination Malpractice Committee. The committee's decision is final and may include  [academic_regulations#7-malpractice:0]",
+  "status": "answered",
+  "finished_at": "2026-12-19T07:57:08.662+00:00"
+}

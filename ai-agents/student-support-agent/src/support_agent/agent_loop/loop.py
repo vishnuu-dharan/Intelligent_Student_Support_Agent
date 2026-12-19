@@ -10,6 +10,8 @@ One call to `run_turn` handles one message from the student:
 
 from __future__ import annotations
 
+import copy
+import json
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -22,6 +24,7 @@ from support_agent.guardrails.approval import (
     describe_action,
     parse_decision,
 )
+from support_agent.guardrails.grounding import verify_citations
 from support_agent.llm.base import LLMClient, llm_info
 from support_agent.logs.trace import Tracer, TurnTrace
 from support_agent.memory.context import fit_history
@@ -96,6 +99,7 @@ class Agent:
         )
         ctx = self._tool_context(session, trace)
         tools_used: list[str] = []
+        allowed_citations: set[str] = set()
 
         if session.pending_action is not None:
             early = self._resolve_pending(session, user_text, ctx, trace, tools_used)
@@ -125,30 +129,57 @@ class Agent:
                 model=response.model,
             )
             if not response.tool_calls:
-                reply = response.text or ""
+                raw_reply = response.text or ""
+                grounding = verify_citations(raw_reply, allowed_citations)
+                trace.event(
+                    "grounding",
+                    valid_citations=grounding.valid_citations,
+                    invalid_citations=grounding.invalid_citations,
+                    replaced=grounding.replaced,
+                )
+                reply = grounding.answer
                 session.history.append({"role": "assistant", "content": reply})
                 return self._finish(trace, reply, "answered", tools_used=tools_used)
 
             session.history.append(assistant_message(response))
-            call = response.tool_calls[0]
-            tool = self.registry.get(call.name)
-            requires_approval = bool(tool and tool.requires_approval)
-            if self.approval_gate.needs_approval(call, requires_approval):
-                pending = PendingAction.from_call(call, describe_action(call.name, call.arguments))
-                session.pending_action = pending
-                trace.event("approval_requested", action=pending.__dict__)
-                return self._finish(
-                    trace, approval_question(pending), "awaiting_approval",
-                    pending=pending, tools_used=tools_used,
+            for idx, call in enumerate(response.tool_calls):
+                tool = self.registry.get(call.name)
+                requires_approval = bool(tool and tool.requires_approval)
+                if self.approval_gate.needs_approval(call, requires_approval):
+                    pending = PendingAction.from_call(
+                        call, describe_action(call.name, call.arguments)
+                    )
+                    session.pending_action = pending
+                    trace.event("approval_requested", action=pending.__dict__)
+                    skipped_payload = json.dumps({
+                        "ok": False,
+                        "error": {
+                            "code": "SKIPPED_AWAITING_APPROVAL",
+                            "message": "Skipped while awaiting approval for an earlier action.",
+                            "retryable": False,
+                        },
+                    })
+                    for skipped in response.tool_calls[idx + 1:]:
+                        session.history.append(
+                            tool_message(skipped.id, skipped.name, skipped_payload)
+                        )
+                    return self._finish(
+                        trace, approval_question(pending), "awaiting_approval",
+                        pending=pending, tools_used=tools_used,
+                    )
+                result = self.executor.execute(call, ctx)
+                tools_used.append(call.name)
+                if result.ok and result.name == "search_policy" and result.data:
+                    for item in result.data.get("results", []):
+                        if "citation" in item:
+                            allowed_citations.add(item["citation"])
+                trace.event("tool_call", **result.to_trace())
+                session.history.append(
+                    tool_message(call.id, call.name, result.content())
                 )
-            result = self.executor.execute(call, ctx)
-            tools_used.append(call.name)
-            trace.event("tool_call", **result.to_trace())
-            session.history.append(
-                tool_message(response.tool_calls[-1].id, call.name, result.content())
-            )
 
-        raise RuntimeError(f"Agent did not finish within {self.max_steps} steps")
+        session.history.append({"role": "assistant", "content": STEP_LIMIT_REPLY})
+        return self._finish(trace, STEP_LIMIT_REPLY, "step_limit", tools_used=tools_used)
 
     # --------------------------------------------------------------- helpers
 
@@ -165,10 +196,22 @@ class Agent:
         decision = parse_decision(user_text)
         trace.event("approval_decision", decision=decision, action_id=pending.action_id)
         if decision == "unclear":
-            return self._finish(
-                trace, approval_question(pending), "awaiting_approval",
-                pending=pending, tools_used=tools_used,
-            )
+            session.unclear_replies += 1
+            if session.unclear_replies < 3:
+                return self._finish(
+                    trace, approval_question(pending), "awaiting_approval",
+                    pending=pending, tools_used=tools_used,
+                )
+            session.history.append(tool_message(
+                pending.call_id, pending.tool,
+                '{"ok": false, "error": {"code": "NO_CONFIRMATION", '
+                '"message": "No confirmation received after repeated prompts.", '
+                '"retryable": false}}',
+            ))
+            session.pending_action = None
+            session.unclear_replies = 0
+            return None
+        session.unclear_replies = 0
         if decision == "approve":
             self.approval_gate.record_approval(pending)
             result = self.executor.execute(pending.to_call(), ctx)
@@ -224,7 +267,7 @@ class Agent:
             reply=reply,
             status=status,
             run_id=trace.run_id,
-            pending_action=pending,
+            pending_action=copy.deepcopy(pending) if pending is not None else None,
             tools_used=list(tools_used or []),
         )
 
